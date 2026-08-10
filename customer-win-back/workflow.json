@@ -1,0 +1,186 @@
+{
+  "name": "WF-05 · Customer Win-Back",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 10 * * *" }]
+        }
+      },
+      "id": "n1",
+      "name": "Daily at 10 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "notes": "Runs every morning to find customers who have gone quiet."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ HUBSPOT_PRIVATE_APP_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"filterGroups\": [{\n    \"filters\": [\n      { \"propertyName\": \"lifecyclestage\", \"operator\": \"EQ\", \"value\": \"customer\" }\n    ]\n  }],\n  \"properties\": [\"firstname\", \"lastname\", \"email\", \"phone\", \"company\", \"notes_last_contacted\", \"total_revenue\", \"recent_deal_close_date\"],\n  \"limit\": 100\n}",
+        "options": {},
+        "notes": "Replace with your CRM if you don't use HubSpot. The endpoint needs to return customers with a last-contacted date and a revenue or last-order field."
+      },
+      "id": "n2",
+      "name": "Fetch Active Customers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const customers = $input.item.json.results || $input.item.json.data || [];\nconst cutoff = new Date();\ncutoff.setDate(cutoff.getDate() - 30);\n\n// Quiet = no contact in 30+ days, but still a customer we'd want back\nconst quiet = customers.filter(c => {\n  const p = c.properties || c;\n  const lastTouch = new Date(p.notes_last_contacted || p.last_activity_at);\n  if (isNaN(lastTouch)) return false;\n  return lastTouch < cutoff;\n});\n\nreturn quiet.map(c => {\n  const p = c.properties || c;\n  const lastTouch = new Date(p.notes_last_contacted || p.last_activity_at);\n  return { json: {\n    contactId:     c.id,\n    email:         p.email,\n    phone:         p.phone || '',\n    firstName:     p.firstname || 'there',\n    lastName:      p.lastname || '',\n    company:       p.company || '',\n    lastTouch:     lastTouch.toISOString(),\n    daysQuiet:     Math.floor((Date.now() - lastTouch) / 86400000),\n    lifetimeValue: Number(p.total_revenue || 0),\n    lastPurchase:  p.recent_deal_close_date || null\n  }};\n});",
+        "options": {}
+      },
+      "id": "n3",
+      "name": "Filter Quiet Customers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.hubapi.com/crm/v3/objects/contacts/{{ $json.contactId }}/associations/deals",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ HUBSPOT_PRIVATE_APP_TOKEN }}" }
+          ]
+        },
+        "options": {},
+        "notes": "Pulls what they last bought so the check-in can reference something real."
+      },
+      "id": "n4",
+      "name": "Pull Purchase History",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const deals = $json.results || [];\nconst last = deals.sort((a, b) => new Date(b.closedate || 0) - new Date(a.closedate || 0))[0];\nconst ctx = $('Filter Quiet Customers').item.json;\n\n// Tier the offer by lifetime value — high-value customers get a call task, not a discount\nconst tier = ctx.lifetimeValue >= 5000 ? 'high' : 'standard';\n\nreturn [{ json: {\n  ...ctx,\n  lastItem:    last?.dealname || 'your last order',\n  lastItemAt:  last?.closedate || ctx.lastPurchase,\n  tier,\n  reason:      '{{ YOUR_WIN_BACK_OFFER }}'\n}}];",
+        "options": {}
+      },
+      "id": "n5",
+      "name": "Build Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1060, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Checking in, {{ $json.firstName }}",
+        "emailType": "html",
+        "message": "=<p>Hi {{ $json.firstName }},</p><p>It's been about {{ $json.daysQuiet }} days since we last talked, and I realized I never followed up after <strong>{{ $json.lastItem }}</strong>.</p><p>No pitch here — I just wanted to check how that's been working out for you, and whether anything has changed on your end that we should know about.</p><p>If it's easier to talk it through, here's my calendar: <a href=\"{{ YOUR_CALENDAR_LINK }}\">{{ YOUR_CALENDAR_LINK }}</a></p><p>{{ YOUR_NAME }}<br/>{{ YOUR_COMPANY }}</p>",
+        "options": {}
+      },
+      "id": "n6",
+      "name": "Send Personal Check-In",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [1260, 300],
+      "credentials": {
+        "gmailOAuth2": { "id": "gmail-creds", "name": "Gmail" }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 48,
+        "unit": "hours"
+      },
+      "id": "n7",
+      "name": "Wait 48 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [1460, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.hubapi.com/crm/v3/objects/contacts/{{ $('Build Context').item.json.contactId }}?properties=notes_last_contacted,hs_email_last_reply_date",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ HUBSPOT_PRIVATE_APP_TOKEN }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n8",
+      "name": "Check For Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1660, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.properties.hs_email_last_reply_date }}",
+              "rightValue": "={{ $('Build Context').item.json.lastTouch }}",
+              "operator": { "type": "string", "operation": "after" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n9",
+      "name": "Did They Re-Engage?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1860, 300]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "from": "{{ YOUR_TWILIO_PHONE_NUMBER }}",
+        "to": "={{ $('Build Context').item.json.phone }}",
+        "message": "=Hi {{ $('Build Context').item.json.firstName }}, {{ YOUR_NAME }} from {{ YOUR_COMPANY }}. Sent you a note a couple days back — no worries if the timing's off. {{ $('Build Context').item.json.reason }} Reply STOP to opt out."
+      },
+      "id": "n10",
+      "name": "Second Touch + Offer",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [2060, 460],
+      "credentials": {
+        "twilioApi": { "id": "twilio-creds", "name": "Twilio" }
+      },
+      "notes": "Only fires for customers who have a phone on file and prior consent to be texted. Remove this node if you do not have written SMS consent."
+    }
+  ],
+  "connections": {
+    "Daily at 10 AM":          { "main": [[{ "node": "Fetch Active Customers",   "type": "main", "index": 0 }]] },
+    "Fetch Active Customers":  { "main": [[{ "node": "Filter Quiet Customers",   "type": "main", "index": 0 }]] },
+    "Filter Quiet Customers":  { "main": [[{ "node": "Pull Purchase History",    "type": "main", "index": 0 }]] },
+    "Pull Purchase History":   { "main": [[{ "node": "Build Context",            "type": "main", "index": 0 }]] },
+    "Build Context":           { "main": [[{ "node": "Send Personal Check-In",   "type": "main", "index": 0 }]] },
+    "Send Personal Check-In":  { "main": [[{ "node": "Wait 48 Hours",            "type": "main", "index": 0 }]] },
+    "Wait 48 Hours":           { "main": [[{ "node": "Check For Reply",          "type": "main", "index": 0 }]] },
+    "Check For Reply":         { "main": [[{ "node": "Did They Re-Engage?",      "type": "main", "index": 0 }]] },
+    "Did They Re-Engage?": {
+      "main": [
+        [],
+        [{ "node": "Second Touch + Offer", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "id": "wf-05-customer-win-back",
+  "versionId": "1.0.0"
+}

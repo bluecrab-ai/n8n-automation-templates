@@ -1,4 +1,6 @@
-# Renewal Rescue
+# Renewal & Retention Engine
+
+> Policies entering the 90-day window get re-shopped and touched at 90/60/30 days, with a win-back branch if the client goes quiet.
 
 **Industries:** Insurance agencies  
 **Trigger:** Schedule (runs daily at 9 AM)

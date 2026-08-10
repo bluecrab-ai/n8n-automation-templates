@@ -1,6 +1,8 @@
 # Proposal-to-Payment
 
-**Industries:** Consulting firms, Professional services  
+> Turns a finished sales call into a drafted proposal, e-signature, invoice, and kickoff. You review once, for five minutes.
+
+**Industries:** Professional services  
 **Trigger:** Webhook (from Calendly, Zoom, or your calendar when a sales call ends)
 
 ## Problem it solves

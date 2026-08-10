@@ -1,6 +1,8 @@
-# Missed-Call Rescue
+# Missed-Call Text-Back
 
-**Industries:** Insurance agencies, Any service business  
+> Missed calls trigger an instant text-back, a CRM log, and a voicemail transcription — before the caller can dial a competitor.
+
+**Industries:** Home services · Insurance  
 **Trigger:** Webhook (from your phone system when a call goes unanswered)
 
 ## Problem it solves

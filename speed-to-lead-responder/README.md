@@ -1,6 +1,8 @@
-# Speed-to-Lead Responder
+# Speed-to-Lead
 
-**Industries:** Insurance agencies, Consulting firms  
+> Every new lead gets a text, an email, a CRM record, and an agent alert within seconds of hitting your form.
+
+**Industries:** Insurance · Home services  
 **Trigger:** Webhook (web form, Facebook Lead Ad, or quote request)
 
 ## Problem it solves

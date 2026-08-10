@@ -1,6 +1,8 @@
 # Content Multiplier
 
-**Industries:** Online educators, Consultants, Coaches  
+> Slices one recording into clips, a blog post, an email sequence, social posts, and a quiz — publish-ready on every channel.
+
+**Industries:** Professional services  
 **Trigger:** Webhook (when a new recording is uploaded)
 
 ## Problem it solves
