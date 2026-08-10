@@ -15,7 +15,7 @@ Every one of these makes or protects revenue. None of them are back-office busyw
 | `WF-05` | [Customer Win-Back](./customer-win-back/) | Spots customers who've gone quiet, reaches out with a personal check-in that references their history, and escalates if they stay silent. | Professional services |
 | `WF-06` | [Content Multiplier](./content-multiplier/) | Slices one recording into clips, a blog post, an email sequence, social posts, and a quiz — publish-ready on every channel. | Professional services |
 
-**Live, animated walkthroughs of all six:** [bluecrabai.com](https://bluecrabai.com)
+**Live, animated walkthroughs of all six:** [bluecrabai.com/templates](https://bluecrabai.com/templates)
 
 ## How to use
 
